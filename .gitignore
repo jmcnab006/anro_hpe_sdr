@@ -1,0 +1,7 @@
+.molecule/
+*.retry
+__pycache__/
+.ansible
+.idea
+.venv
+.secret

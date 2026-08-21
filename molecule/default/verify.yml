@@ -1,0 +1,66 @@
+---
+- name: Verify HPE SDR role end to end
+  hosts: server
+  become: true
+  gather_facts: true
+  tasks:
+    - name: VERIFY | Inspect HPE binary keyring
+      ansible.builtin.stat:
+        path: /usr/share/keyrings/hpePublicKey.gpg
+      register: molecule_hpe_keyring_stat
+
+    - name: VERIFY | Assert HPE binary keyring metadata
+      ansible.builtin.assert:
+        that:
+          - molecule_hpe_keyring_stat.stat.exists
+          - molecule_hpe_keyring_stat.stat.isreg
+          - molecule_hpe_keyring_stat.stat.pw_name == 'root'
+          - molecule_hpe_keyring_stat.stat.gr_name == 'root'
+          - molecule_hpe_keyring_stat.stat.mode == '0644'
+
+    - name: VERIFY | Inspect HPE repository file
+      ansible.builtin.slurp:
+        src: /etc/apt/sources.list.d/hpe-sdr.list
+      register: molecule_hpe_repository_file
+
+    - name: VERIFY | Assert HPE repository uses HTTPS and dedicated keyring
+      ansible.builtin.assert:
+        that:
+          - >-
+            'https://downloads.linux.hpe.com/SDR/repo/mcp'
+            in (molecule_hpe_repository_file.content | b64decode)
+          - >-
+            'signed-by=/usr/share/keyrings/hpePublicKey.gpg'
+            in (molecule_hpe_repository_file.content | b64decode)
+          - >-
+            ansible_distribution_release
+            in (molecule_hpe_repository_file.content | b64decode)
+
+    - name: VERIFY | Verify HPE signing keys are present in keyring
+      ansible.builtin.command:
+        argv:
+          - gpg
+          - --batch
+          - --no-default-keyring
+          - --keyring
+          - /usr/share/keyrings/hpePublicKey.gpg
+          - --list-keys
+          - --with-colons
+      register: molecule_hpe_gpg_keys
+      changed_when: false
+
+    - name: VERIFY | Assert current HPE signing key is installed
+      ansible.builtin.assert:
+        that:
+          - "'74C3A4A2' in molecule_hpe_gpg_keys.stdout | upper"
+        fail_msg: The current HPE SDR signing key was not installed.
+
+    - name: VERIFY | Gather installed package information
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: VERIFY | Assert requested HPE package is installed
+      ansible.builtin.assert:
+        that:
+          - "'ssacli' in ansible_facts.packages"
+        fail_msg: The ssacli package was not installed from the HPE SDR repository.

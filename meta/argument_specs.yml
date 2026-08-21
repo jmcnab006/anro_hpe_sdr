@@ -1,0 +1,60 @@
+---
+argument_specs:
+  main:
+    short_description: Configure the HPE Software Delivery Repository.
+    description:
+      - Installs current HPE SDR signing keys.
+      - Configures an APT repository using a dedicated signed-by keyring.
+      - Optionally installs HPE packages from the repository.
+    options:
+      anro_hpe_sdr_base_url:
+        type: str
+        default: https://downloads.linux.hpe.com/SDR
+        description: HPE Software Delivery Repository base URL.
+      anro_hpe_sdr_repository:
+        type: str
+        default: mcp
+        description: HPE SDR repository name.
+      anro_hpe_sdr_distribution:
+        type: str
+        description: APT distribution suite/codename. Defaults to ansible_distribution_release.
+      anro_hpe_sdr_channel:
+        type: str
+        default: current
+        description: HPE SDR repository channel.
+      anro_hpe_sdr_component:
+        type: str
+        default: non-free
+        description: APT repository component.
+      anro_hpe_sdr_keyring_path:
+        type: path
+        default: /usr/share/keyrings/hpePublicKey.gpg
+        description: Destination for the dearmored HPE signing keyring.
+      anro_hpe_sdr_armored_key_path:
+        type: path
+        default: /usr/share/keyrings/hpePublicKey.asc
+        description: Destination for the combined armored HPE signing keys.
+      anro_hpe_sdr_repository_filename:
+        type: str
+        default: hpe-sdr
+        description: Filename used under /etc/apt/sources.list.d without extension.
+      anro_hpe_sdr_keys:
+        type: list
+        elements: str
+        description: HPE public signing key filenames fetched on every role run.
+        default:
+          - hpPublicKey2048_key1.pub
+          - hpePublicKey2048_key1.pub
+          - hpePublicKey2048_key2.pub
+      anro_hpe_sdr_packages:
+        type: list
+        elements: str
+        default: []
+        description: HPE packages to install from configured repositories.
+      anro_hpe_sdr_package_state:
+        type: str
+        default: present
+        choices:
+          - present
+          - latest
+        description: Desired state for requested HPE packages.

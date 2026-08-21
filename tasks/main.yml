@@ -1,0 +1,94 @@
+---
+- name: HPE_SDR | Validate supported platform and role configuration
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == 'Debian'
+      - anro_hpe_sdr_base_url is string
+      - anro_hpe_sdr_base_url | length > 0
+      - anro_hpe_sdr_repository is string
+      - anro_hpe_sdr_repository | length > 0
+      - anro_hpe_sdr_distribution is string
+      - anro_hpe_sdr_distribution | length > 0
+      - anro_hpe_sdr_channel is string
+      - anro_hpe_sdr_channel | length > 0
+      - anro_hpe_sdr_component is string
+      - anro_hpe_sdr_component | length > 0
+      - anro_hpe_sdr_keys | length > 0
+      - anro_hpe_sdr_package_state in ['present', 'latest']
+    fail_msg: >-
+      anro_hpe_sdr supports Debian-family systems and requires a valid HPE SDR
+      repository configuration.
+
+- name: HPE_SDR | Install APT repository prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - gnupg
+      - python3-apt
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Fetch keys on every role execution so key rotations are discovered immediately.
+# URI is read-only; the following copy task reports a change only when HPE's
+# published key material actually differs, preserving role idempotence.
+- name: HPE_SDR | Retrieve current HPE signing keys
+  ansible.builtin.uri:
+    url: "{{ anro_hpe_sdr_base_url }}/{{ item }}"
+    method: GET
+    return_content: true
+    status_code: 200
+  loop: "{{ anro_hpe_sdr_keys }}"
+  loop_control:
+    label: "{{ item }}"
+  register: anro_hpe_sdr_downloaded_keys
+  changed_when: false
+
+- name: HPE_SDR | Install current armored HPE signing key bundle
+  ansible.builtin.copy:
+    content: >-
+      {{ anro_hpe_sdr_downloaded_keys.results
+         | map(attribute='content')
+         | join('\n') }}
+    dest: "{{ anro_hpe_sdr_armored_key_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  register: anro_hpe_sdr_armored_key
+
+- name: HPE_SDR | Inspect binary HPE keyring
+  ansible.builtin.stat:
+    path: "{{ anro_hpe_sdr_keyring_path }}"
+  register: anro_hpe_sdr_keyring_stat
+
+- name: HPE_SDR | Rebuild HPE binary keyring when key material changes
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --batch
+      - --yes
+      - --dearmor
+      - --output
+      - "{{ anro_hpe_sdr_keyring_path }}"
+      - "{{ anro_hpe_sdr_armored_key_path }}"
+  when:
+    - anro_hpe_sdr_armored_key.changed or not anro_hpe_sdr_keyring_stat.stat.exists
+  changed_when: true
+
+- name: HPE_SDR | Configure HPE Software Delivery Repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by={{ anro_hpe_sdr_keyring_path }}]
+      {{ anro_hpe_sdr_base_url }}/repo/{{ anro_hpe_sdr_repository }}
+      {{ anro_hpe_sdr_distribution }}/{{ anro_hpe_sdr_channel }}
+      {{ anro_hpe_sdr_component }}
+    filename: "{{ anro_hpe_sdr_repository_filename }}"
+    state: present
+    update_cache: true
+    mode: "0644"
+
+- name: HPE_SDR | Install requested HPE packages
+  ansible.builtin.apt:
+    name: "{{ anro_hpe_sdr_packages }}"
+    state: "{{ anro_hpe_sdr_package_state }}"
+  when: anro_hpe_sdr_packages | length > 0

@@ -1,0 +1,12 @@
+---
+- name: Configure HPE SDR and install server management tools
+  hosts: hpe_servers
+  become: true
+  roles:
+    - role: anro_hpe_sdr
+      vars:
+        anro_hpe_sdr_packages:
+          - ssacli
+          - ssaducli
+          - storcli
+          - amsd

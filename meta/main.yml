@@ -1,0 +1,24 @@
+---
+galaxy_info:
+  author: jmcnab006
+  description: Configure the HPE Software Delivery Repository and install HPE packages.
+  license: GPL-3.0-or-later
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Debian
+      versions:
+        - bullseye
+        - bookworm
+        - trixie
+    - name: Ubuntu
+      versions:
+        - focal
+        - jammy
+        - noble
+  galaxy_tags:
+    - hpe
+    - repository
+    - apt
+    - proliant
+
+dependencies: []

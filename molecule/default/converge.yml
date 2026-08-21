@@ -1,0 +1,10 @@
+---
+- name: Converge HPE SDR role
+  hosts: server
+  become: true
+  roles:
+    # Molecule exposes the project role through roles_path in molecule.yml.
+    - role: anro_hpe_sdr # noqa: syntax-check[specific]
+      vars:
+        anro_hpe_sdr_packages:
+          - ssacli

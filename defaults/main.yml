@@ -1,0 +1,27 @@
+---
+# HPE Software Delivery Repository base URL.
+anro_hpe_sdr_base_url: https://downloads.linux.hpe.com/SDR
+
+# Management Component Pack (MCP) contains common HPE server management tools.
+anro_hpe_sdr_repository: mcp
+
+# By default, use the target operating system codename (for example jammy,
+# noble, bookworm, or trixie). Override only when HPE requires another suite.
+anro_hpe_sdr_distribution: "{{ ansible_distribution_release }}"
+anro_hpe_sdr_channel: current
+anro_hpe_sdr_component: non-free
+
+anro_hpe_sdr_keyring_path: /usr/share/keyrings/hpePublicKey.gpg
+anro_hpe_sdr_armored_key_path: /usr/share/keyrings/hpePublicKey.asc
+anro_hpe_sdr_repository_filename: hpe-sdr
+
+# HPE recommends installing all three RSA keys so both current and older SDR
+# packages can be verified.
+anro_hpe_sdr_keys:
+  - hpPublicKey2048_key1.pub
+  - hpePublicKey2048_key1.pub
+  - hpePublicKey2048_key2.pub
+
+# Add package names such as ssacli, ssaducli, storcli, amsd, or ssa.
+anro_hpe_sdr_packages: []
+anro_hpe_sdr_package_state: present
