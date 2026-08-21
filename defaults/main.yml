@@ -12,11 +12,10 @@ anro_hpe_sdr_channel: current
 anro_hpe_sdr_component: non-free
 
 anro_hpe_sdr_keyring_path: /usr/share/keyrings/hpePublicKey.gpg
-anro_hpe_sdr_armored_key_path: /usr/share/keyrings/hpePublicKey.asc
 anro_hpe_sdr_repository_filename: hpe-sdr
 
 # HPE recommends installing all three RSA keys so both current and older SDR
-# packages can be verified.
+# packages can be verified. These URLs are fetched on every role execution.
 anro_hpe_sdr_keys:
   - hpPublicKey2048_key1.pub
   - hpePublicKey2048_key1.pub
@@ -25,3 +24,15 @@ anro_hpe_sdr_keys:
 # Add package names such as ssacli, ssaducli, storcli, amsd, or ssa.
 anro_hpe_sdr_packages: []
 anro_hpe_sdr_package_state: present
+
+# Runtime support is explicit even though Galaxy metadata uses "all" to avoid
+# ansible-lint schema failures for newer distribution codenames.
+__anro_hpe_sdr_supported_distributions:
+  Debian:
+    - bullseye
+    - bookworm
+    - trixie
+  Ubuntu:
+    - focal
+    - jammy
+    - noble

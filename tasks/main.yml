@@ -12,7 +12,7 @@
       Supported releases are
       {{ __anro_hpe_sdr_supported_distributions }}.
 
-- name: HPE_SDR | Validate supported platform and role configuration
+- name: MAIN | Validate role configuration
   ansible.builtin.assert:
     that:
       - ansible_os_family == 'Debian'
@@ -32,7 +32,7 @@
       anro_hpe_sdr supports Debian-family systems and requires a valid HPE SDR
       repository configuration.
 
-- name: HPE_SDR | Install APT repository prerequisites
+- name: MAIN | Install APT repository prerequisites
   ansible.builtin.apt:
     name:
       - ca-certificates
@@ -42,10 +42,9 @@
     update_cache: true
     cache_valid_time: 3600
 
-# Fetch keys on every role execution so key rotations are discovered immediately.
-# URI is read-only; the following copy task reports a change only when HPE's
-# published key material actually differs, preserving role idempotence.
-- name: HPE_SDR | Retrieve current HPE signing keys
+# HPE can renew a certificate without changing its filename, so retrieve every
+# configured signing key on every role execution rather than relying on a cache.
+- name: MAIN | Retrieve current HPE signing keys
   ansible.builtin.uri:
     url: "{{ anro_hpe_sdr_base_url }}/{{ item }}"
     method: GET
@@ -57,38 +56,81 @@
   register: anro_hpe_sdr_downloaded_keys
   changed_when: false
 
-- name: HPE_SDR | Install current armored HPE signing key bundle
-  ansible.builtin.copy:
-    content: >-
-      {{ anro_hpe_sdr_downloaded_keys.results
-         | map(attribute='content')
-         | join('\n') }}
-    dest: "{{ anro_hpe_sdr_armored_key_path }}"
+- name: MAIN | Create temporary GnuPG home
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: hpe_sdr_gnupg
+  register: anro_hpe_sdr_gnupg_home
+  changed_when: false
+
+- name: MAIN | Secure temporary GnuPG home
+  ansible.builtin.file:
+    path: "{{ anro_hpe_sdr_gnupg_home.path }}"
     owner: root
     group: root
-    mode: "0644"
-  register: anro_hpe_sdr_armored_key
+    mode: "0700"
+    state: directory
+  changed_when: false
 
-- name: HPE_SDR | Inspect binary HPE keyring
-  ansible.builtin.stat:
-    path: "{{ anro_hpe_sdr_keyring_path }}"
-  register: anro_hpe_sdr_keyring_stat
+- name: MAIN | Write downloaded HPE signing keys
+  ansible.builtin.copy:
+    content: "{{ item.content }}"
+    dest: "{{ anro_hpe_sdr_gnupg_home.path }}/{{ item.item }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ anro_hpe_sdr_downloaded_keys.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  changed_when: false
 
-- name: HPE_SDR | Rebuild HPE binary keyring when key material changes
+# Import each ASCII-armored key independently. This avoids gpg --dearmor only
+# processing the first key when multiple armored key blocks are concatenated.
+- name: MAIN | Import HPE signing keys into temporary keyring
   ansible.builtin.command:
     argv:
       - gpg
       - --batch
-      - --yes
-      - --dearmor
-      - --output
-      - "{{ anro_hpe_sdr_keyring_path }}"
-      - "{{ anro_hpe_sdr_armored_key_path }}"
-  when:
-    - anro_hpe_sdr_armored_key.changed or not anro_hpe_sdr_keyring_stat.stat.exists
-  changed_when: true
+      - --homedir
+      - "{{ anro_hpe_sdr_gnupg_home.path }}"
+      - --import
+      - "{{ anro_hpe_sdr_gnupg_home.path }}/{{ item }}"
+  loop: "{{ anro_hpe_sdr_keys }}"
+  loop_control:
+    label: "{{ item }}"
+  changed_when: false
 
-- name: HPE_SDR | Configure HPE Software Delivery Repository
+- name: MAIN | Export combined HPE binary keyring
+  ansible.builtin.command:
+    argv:
+      - gpg
+      - --batch
+      - --homedir
+      - "{{ anro_hpe_sdr_gnupg_home.path }}"
+      - --output
+      - "{{ anro_hpe_sdr_gnupg_home.path }}/hpePublicKey.gpg"
+      - --export
+  changed_when: false
+
+# copy performs the idempotence comparison. Keys are refreshed every run, but
+# the installed keyring changes only when HPE's published key material changes.
+- name: MAIN | Install current HPE binary keyring
+  ansible.builtin.copy:
+    src: "{{ anro_hpe_sdr_gnupg_home.path }}/hpePublicKey.gpg"
+    dest: "{{ anro_hpe_sdr_keyring_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+  register: anro_hpe_sdr_keyring
+
+- name: MAIN | Remove temporary GnuPG home
+  ansible.builtin.file:
+    path: "{{ anro_hpe_sdr_gnupg_home.path }}"
+    state: absent
+  changed_when: false
+
+- name: MAIN | Configure HPE Software Delivery Repository
   ansible.builtin.apt_repository:
     repo: >-
       deb [signed-by={{ anro_hpe_sdr_keyring_path }}]
@@ -97,10 +139,19 @@
       {{ anro_hpe_sdr_component }}
     filename: "{{ anro_hpe_sdr_repository_filename }}"
     state: present
-    update_cache: true
+    update_cache: false
     mode: "0644"
+  register: anro_hpe_sdr_repository_configuration
 
-- name: HPE_SDR | Install requested HPE packages
+- name: MAIN | Update APT cache after repository or key changes
+  ansible.builtin.apt:
+    update_cache: true
+  when:
+    - >-
+      anro_hpe_sdr_keyring.changed
+      or anro_hpe_sdr_repository_configuration.changed
+
+- name: MAIN | Install requested HPE packages
   ansible.builtin.apt:
     name: "{{ anro_hpe_sdr_packages }}"
     state: "{{ anro_hpe_sdr_package_state }}"

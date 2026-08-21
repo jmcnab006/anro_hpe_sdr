@@ -36,7 +36,7 @@
             ansible_distribution_release
             in (molecule_hpe_repository_file.content | b64decode)
 
-    - name: VERIFY | Verify HPE signing keys are present in keyring
+    - name: VERIFY | Inspect HPE signing keys in keyring
       ansible.builtin.command:
         argv:
           - gpg
@@ -49,11 +49,18 @@
       register: molecule_hpe_gpg_keys
       changed_when: false
 
-    - name: VERIFY | Assert current HPE signing key is installed
+    - name: VERIFY | Assert all required HPE signing keys are installed
       ansible.builtin.assert:
         that:
+          - "'B1275EA3' in molecule_hpe_gpg_keys.stdout | upper"
+          - "'26C2B797' in molecule_hpe_gpg_keys.stdout | upper"
           - "'74C3A4A2' in molecule_hpe_gpg_keys.stdout | upper"
-        fail_msg: The current HPE SDR signing key was not installed.
+        fail_msg: One or more required HPE SDR signing keys were not installed.
+
+    - name: VERIFY | Refresh APT metadata using HPE repository
+      ansible.builtin.apt:
+        update_cache: true
+      changed_when: false
 
     - name: VERIFY | Gather installed package information
       ansible.builtin.package_facts:

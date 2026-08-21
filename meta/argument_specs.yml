@@ -29,11 +29,7 @@ argument_specs:
       anro_hpe_sdr_keyring_path:
         type: path
         default: /usr/share/keyrings/hpePublicKey.gpg
-        description: Destination for the dearmored HPE signing keyring.
-      anro_hpe_sdr_armored_key_path:
-        type: path
-        default: /usr/share/keyrings/hpePublicKey.asc
-        description: Destination for the combined armored HPE signing keys.
+        description: Destination for the combined binary HPE signing keyring.
       anro_hpe_sdr_repository_filename:
         type: str
         default: hpe-sdr
