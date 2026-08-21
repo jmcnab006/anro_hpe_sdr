@@ -1,0 +1,9 @@
+__anro_hpe_sdr_supported_distributions:
+  Debian:
+    - bullseye
+    - bookworm
+    - trixie
+  Ubuntu:
+    - focal
+    - jammy
+    - noble
